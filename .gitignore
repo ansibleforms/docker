@@ -22,6 +22,9 @@ data/rte-spool/
 data/rte-files/
 data/ansibleForms.lock
 
+# The secrets of the several-nodes setup (scale/.env.example is the template)
+scale/.env
+
 # Editor and OS files
 .DS_Store
 .idea/

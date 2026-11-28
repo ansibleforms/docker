@@ -89,6 +89,11 @@ Ansible settings, roles and collections under `data/ansible/` are mounted into t
 playbooks need more, build an image FROM `ansibleforms-rte-core` or `ansibleforms-rte-full` and point the `rte` service
 at it: the app's [examples/rte](https://github.com/ansibleforms/ansibleforms/tree/main/examples/rte) shows how.
 
+## Several nodes
+
+[scale/](scale) runs AnsibleForms on several nodes: two controller nodes behind nginx, two workers (one waiting), a runner and a database.
+Its [README](scale/README.md) says what the nodes share, how they behave and how to upgrade them.
+
 ## Kubernetes
 
 For Kubernetes, use the Helm chart in [ansibleforms/helm-charts](https://github.com/ansibleforms/helm-charts) instead.
