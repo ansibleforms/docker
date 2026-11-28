@@ -16,7 +16,9 @@ data/form_backups/
 data/forms_backups/
 data/forms_staging/
 data/uploads/
-data/python/
+# the libraries the pip install playbook adds (its folder kept, for the jobs' mount)
+data/python/*
+!data/python/.gitkeep
 # The RTE's job spool and the files cache of RTE_FILES=transfer (created in either mode)
 data/rte-spool/
 data/rte-files/
