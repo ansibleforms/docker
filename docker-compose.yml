@@ -77,17 +77,24 @@ services:
       - ./data/functions/custom.js:/app/dist/src/functions/custom.js                         # custom JavaScript functions (fnc.*)
       - ./data/functions/jq.custom.definitions:/app/dist/src/functions/jq.custom.definitions # custom jq definitions
       # - ./data/assets/images:/app/dist/views/img          # 6 custom images (login_background_%theme%.jpg and logo_%theme%.svg | 2 for each theme = light, dark and color)
-  # AnsibleForms RTE (runtime environment): runs the playbooks. AnsibleForms 7 runs none in
-  # the app itself, so this is where ansible, the Python libraries and the collections live.
-  # The app dials it on http://rte:8000 with RTE_TOKEN (RTE_MODE=inbound) and keeps one WebSocket
-  # open : the RTE holds no database credentials and is not published on the host.
+  # AnsibleForms RTE Runner: runs the playbooks. AnsibleForms 7 runs none in the app itself.
+  # The Runner (written in Go) starts each job in a container of its own, from RTE_IMAGE (python,
+  # ansible and the collections), through the engine's socket mounted below : that socket gives
+  # it the engine's full rights on this host. The app dials it on http://rte:8000 with RTE_TOKEN
+  # (RTE_MODE=inbound) and keeps one WebSocket open : it holds no database credentials and is not
+  # published on the host.
   rte:
-    image: ghcr.io/ansibleforms/ansibleforms-rte-full:7
+    image: ghcr.io/ansibleforms/ansibleforms-rte-runner:7
     container_name: af_rte
     restart: unless-stopped
-    # Healthy once the RTE takes connections on its port (its socket needs the token)
+    # uid 1000 in the engine socket's group (ENGINE_SOCKET_GID in .env) ; with rootless Podman,
+    # RTE_USER=0, the container's root being the user who runs Podman
+    user: "${RTE_USER:-1000}"
+    group_add:
+      - "${ENGINE_SOCKET_GID:-0}"
+    # Healthy once it takes connections on its port (its socket needs the token)
     healthcheck:
-      test: ["CMD", "node", "./healthcheck.js"]
+      test: ["CMD", "ansibleforms-rte-runner", "health"]
       interval: 10s
       timeout: 5s
       retries: 30
@@ -95,26 +102,28 @@ services:
     # Only what the RTE needs : not the .env, which holds the database's passwords
     environment:
       # The app dials it (data/seed.yaml declares its runner, rte_mode inbound)
-      - NODE_ENV=production
       - RTE_MODE=inbound
       - RTE_TOKEN=$RTE_TOKEN
-      # Its files are the app's own (./data, mounted below) : nothing to send with each job
+      # Its files are the app's own (./data, mounted below) : it hands each job its folders
       - RTE_FILES=local
       - PORT=8000
       # Only the app calls it, inside the compose network
       - HTTPS=0
       - LOG_LEVEL=$LOG_LEVEL
-      - LOG_CONSOLE_LEVEL=$LOG_CONSOLE_LEVEL
-      - LOG_TZ=${LOG_TZ:-UTC}
-      # The playbook output it stores per stream, in bytes (read by the RTE, not the app)
+      - TZ=${LOG_TZ:-UTC}
+      # The playbook output it stores per stream, in bytes
       - PROCESS_MAX_BUFFER=${PROCESS_MAX_BUFFER:-52428800}
-      # The libraries the ansibleforms_pip_install playbook installs into the persistent folder
+      # Where the jobs run : the engine and its socket (mounted below), and the image they run
+      - RTE_ENGINE=${RTE_ENGINE:-docker}
+      - RTE_ENGINE_SOCKET=/run/engine.sock
+      - RTE_IMAGE=ghcr.io/ansibleforms/ansibleforms-rte-full:7
+      # What every job gets from ./data, as the playbooks had it in the RTE before : the ansible.cfg,
+      # roles and collections, the SSH key and the git settings, and the libraries the
+      # ansibleforms_pip_install playbook installs (PYTHONPATH)
+      - RTE_JOB_MOUNTS=/app/dist/persistent/ansible/ansible.cfg:/etc/ansible/ansible.cfg,/app/dist/persistent/ansible/roles:/etc/ansible/roles,/app/dist/persistent/ansible/collections:/etc/ansible/collections,/app/dist/persistent/ssh:/home/node/.ssh:rw,/app/dist/persistent/git/.gitconfig:/home/node/.gitconfig,/app/dist/persistent/python:/app/dist/persistent/python:rw
       - PYTHONPATH=/app/dist/persistent/python/lib
     volumes:
-      # The same folders as the app: playbooks, repositories, uploads and the SSH key
-      - ./data:/app/dist/persistent                         # persistent app data
-      - ./data/ssh:$HOME_DIR/.ssh                           # persistent ssh keys
-      - ./data/git/.gitconfig:$HOME_DIR/.gitconfig          # custom git config
-      - ./data/ansible/ansible.cfg:/etc/ansible/ansible.cfg # custom ansible.cfg
-      - ./data/ansible/roles:/etc/ansible/roles             # custom ansible roles
-      - ./data/ansible/collections:/etc/ansible/collections # custom ansible collections
+      # The app's folders : playbooks, repositories, uploads, the SSH key, the ansible settings
+      - ./data:/app/dist/persistent
+      # The engine's socket on this host (ENGINE_SOCKET in .env)
+      - ${ENGINE_SOCKET:-/var/run/docker.sock}:/run/engine.sock

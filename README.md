@@ -31,10 +31,12 @@ of `.env`. While that is still the public default, `AnsibleForms!123`, the app f
 git clone https://github.com/ansibleforms/docker.git ansibleforms
 cd ansibleforms
 sudo chown -R 1000:1000 data
+sed -i "s/^ENGINE_SOCKET_GID=.*/ENGINE_SOCKET_GID=$(stat -c %g /var/run/docker.sock)/" .env
 docker compose up -d
 ```
 
 The app and the RTE run as the user `node` (uid 1000), so they need to own `data/`: that is what the `chown` is for.
+The RTE starts each job's container through Docker's socket, so it joins the socket's group: that is what the `sed` is for.
 Coming from 6, whose container ran as root, run the same `chown` once before you start 7; MySQL takes its own folder back when it starts.
 
 ## What you get
@@ -44,7 +46,7 @@ Everything under `data/` is mounted into the containers and survives a restart o
 - A demo `config.yaml` with categories, roles and constants, and sample forms
 - Sample maintenance playbooks and a `dummy.yaml` playbook
 - Sample custom JavaScript functions and jq definitions to extend AnsibleForms
-- An RTE container that runs the playbooks, with ansible, Python 3 and a set of Galaxy collections
+- An RTE Runner that runs each playbook in a container of its own, with ansible, Python 3 and a set of Galaxy collections
 - A config seed, `data/seed.yaml`, that registers the RTE as the default runner
 
 ## Database
@@ -80,14 +82,19 @@ first start with 9.7, as MySQL supports moving to the next LTS, once these steps
 
 ## Running playbooks
 
-AnsibleForms 7 runs no playbook in the app: the `rte` container runs them, from
-`ghcr.io/ansibleforms/ansibleforms-rte-full:7`. The app dials it on `http://rte:8000` with `RTE_TOKEN` from `.env` and keeps
-one WebSocket open (`RTE_MODE=inbound`): the RTE gets no database credentials, and is not published on the host.
+AnsibleForms 7 runs no playbook in the app: the `rte` container, the [RTE Runner](https://github.com/ansibleforms/runner),
+starts each job in a container of its own from `ghcr.io/ansibleforms/ansibleforms-rte-full:7` (`RTE_IMAGE`). The app dials it
+on `http://rte:8000` with `RTE_TOKEN` from `.env` and keeps one WebSocket open (`RTE_MODE=inbound`): the RTE gets no database
+credentials, and is not published on the host.
+
+It starts the jobs through the engine's socket (`ENGINE_SOCKET` in `.env`), which gives it that engine's full rights on this
+host. With Podman, set `RTE_ENGINE=podman` and `ENGINE_SOCKET` to Podman's socket (`/run/podman/podman.sock`, or
+`/run/user/<uid>/podman/podman.sock` rootless, with `RTE_USER=0`).
 
 `data/seed.yaml` registers it as the default runner on every start, so it is read-only under Connections > Runners.
-Ansible settings, roles and collections under `data/ansible/` are mounted into the RTE, not the app. When your
-playbooks need more, build an image FROM `ansibleforms-rte-core` or `ansibleforms-rte-full` and point the `rte` service
-at it: the app's [examples/rte](https://github.com/ansibleforms/ansibleforms/tree/main/examples/rte) shows how.
+Ansible settings, roles and collections under `data/ansible/`, the SSH key and the libraries the pip install playbook adds
+are mounted into every job (`RTE_JOB_MOUNTS`), not the app. When your playbooks need more, build an image FROM
+`ansibleforms-rte-core` or `ansibleforms-rte-full` and set it as `RTE_IMAGE`: [ansibleforms/rte](https://github.com/ansibleforms/rte/tree/main/examples) shows how.
 
 ## Several nodes
 

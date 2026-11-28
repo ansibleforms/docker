@@ -35,6 +35,14 @@ jobs:
       - name: Give the containers the data folder
         run: sudo chown -R 1000:1000 data
 
+      # the Runner joins the socket's group to start the jobs' containers (README.md)
+      - name: Give the Runner the engine's socket
+        run: sed -i "s/^ENGINE_SOCKET_GID=.*/ENGINE_SOCKET_GID=$(stat -c %g /var/run/docker.sock)/" .env
+
+      # the jobs' image, pulled before the first job rather than during it
+      - name: Pull the jobs' image
+        run: docker pull ghcr.io/ansibleforms/ansibleforms-rte-full:7
+
       - name: Start the stack
         run: docker compose up -d
 
