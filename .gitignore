@@ -15,7 +15,9 @@ data/backups/
 data/form_backups/
 data/forms_backups/
 data/forms_staging/
-data/uploads/
+# the files uploaded with the forms (its folder kept, for the jobs' mount)
+data/uploads/*
+!data/uploads/.gitkeep
 # the libraries the pip install playbook adds (its folder kept, for the jobs' mount)
 data/python/*
 !data/python/.gitkeep

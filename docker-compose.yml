@@ -118,9 +118,10 @@ services:
       - RTE_ENGINE_SOCKET=/run/engine.sock
       - RTE_IMAGE=ghcr.io/ansibleforms/ansibleforms-rte-full:7
       # What every job gets from ./data, as the playbooks had it in the RTE before : the ansible.cfg,
-      # roles and collections, the SSH key and the git settings, and the libraries the
-      # ansibleforms_pip_install playbook installs (PYTHONPATH)
-      - RTE_JOB_MOUNTS=/app/dist/persistent/ansible/ansible.cfg:/etc/ansible/ansible.cfg,/app/dist/persistent/ansible/roles:/etc/ansible/roles,/app/dist/persistent/ansible/collections:/etc/ansible/collections,/app/dist/persistent/ssh:/home/node/.ssh:rw,/app/dist/persistent/git/.gitconfig:/home/node/.gitconfig,/app/dist/persistent/python:/app/dist/persistent/python:rw
+      # roles and collections, the SSH key and the git settings, the libraries the
+      # ansibleforms_pip_install playbook installs (PYTHONPATH), and the vars files and uploads
+      # (read-only, at their paths in the app)
+      - RTE_JOB_MOUNTS=/app/dist/persistent/ansible/ansible.cfg:/etc/ansible/ansible.cfg,/app/dist/persistent/ansible/roles:/etc/ansible/roles,/app/dist/persistent/ansible/collections:/etc/ansible/collections,/app/dist/persistent/ssh:/home/node/.ssh:rw,/app/dist/persistent/git/.gitconfig:/home/node/.gitconfig,/app/dist/persistent/python:/app/dist/persistent/python:rw,/app/dist/persistent/vars:/app/dist/persistent/vars,/app/dist/persistent/uploads:/app/dist/persistent/uploads
       - PYTHONPATH=/app/dist/persistent/python/lib
     volumes:
       # The app's folders : playbooks, repositories, uploads, the SSH key, the ansible settings

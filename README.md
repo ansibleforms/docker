@@ -92,9 +92,9 @@ host. With Podman, set `RTE_ENGINE=podman` and `ENGINE_SOCKET` to Podman's socke
 `/run/user/<uid>/podman/podman.sock` rootless, with `RTE_USER=0`).
 
 `data/seed.yaml` registers it as the default runner on every start, so it is read-only under Connections > Runners.
-Ansible settings, roles and collections under `data/ansible/`, the SSH key and the libraries the pip install playbook adds
-are mounted into every job (`RTE_JOB_MOUNTS`), not the app. When your playbooks need more, build an image FROM
-`ansibleforms-rte-core` or `ansibleforms-rte-full` and set it as `RTE_IMAGE`: [ansibleforms/rte](https://github.com/ansibleforms/rte/tree/main/examples) shows how.
+Ansible settings, roles and collections under `data/ansible/`, the SSH key, the libraries the pip install playbook adds,
+and the vars files and uploads (read-only, at their paths in the app) are mounted into every job (`RTE_JOB_MOUNTS`), not
+the app. When your playbooks need more, build an image FROM `ansibleforms-rte-core` or `ansibleforms-rte-full` and set it as `RTE_IMAGE`: [ansibleforms/rte](https://github.com/ansibleforms/rte/tree/main/examples) shows how.
 
 ## Several nodes
 
