@@ -108,9 +108,9 @@ jobs:
           output="$(jq -r .output <<<"$job")"
           echo "Job $id ended $status"
           [ "$status" = success ] || { echo "::error::The playbook job ended $status."; echo "$output"; exit 1; }
-          grep -q "Running on RTE" <<<"$output" || { echo "::error::The job did not run on the RTE."; exit 1; }
+          grep -qE "Running on (runner|RTE)" <<<"$output" || { echo "::error::The job did not run on the runner."; exit 1; }
           grep -q "Hi there and welcome to ansible" <<<"$output" || { echo "::error::The playbook output is missing."; exit 1; }
-          echo "The playbook ran on the RTE."
+          echo "The playbook ran on the runner."
 
       - name: The app never had to wait for its database
         run: |
