@@ -7,7 +7,7 @@ One image, started in different roles (`AF_ROLE`):
 | unset | the controller's web interface and API **and** the worker, in one process: the default | 1 |
 | `controller` | the web interface and the API (`app` before 7.8, still read) | as many as you like, behind a load balancer |
 | `worker` | the background work: the database bootstrap and the config seed, the schedules, the nightly backup, the repository syncs, the cleanups | 1 at work; more wait and take over |
-| `rte` | the playbooks (the `ansibleforms-rte-full` image) | as many as you like |
+| `rte` | the playbooks: the Node runner of the `ansibleforms-rte-full` image | as many as you like |
 
 [compose.yaml](compose.yaml) runs two controller nodes behind nginx, two workers, one runner and a database.
 Copy [.env.example](.env.example) to `.env` and fill in the secrets first.
