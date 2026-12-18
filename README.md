@@ -43,7 +43,7 @@ Coming from 6, whose container ran as root, run the same `chown` once before you
 
 Everything under `data/` is mounted into the containers and survives a restart or an upgrade.
 
-- A demo `config.yaml` with categories, roles and constants, and sample forms
+- Demo roles and categories (`data/roles`, `data/categories`) and sample forms
 - Sample maintenance playbooks and a `dummy.yaml` playbook
 - Sample custom JavaScript functions and jq definitions to extend AnsibleForms
 - A runner that runs each playbook in its own container, with ansible, Python 3 and Galaxy collections
