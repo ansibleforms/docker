@@ -1,0 +1,16 @@
+---
+controller_categories:
+  - name: Default
+    icon: bars
+  - name: Expressions
+    icon: code
+  - name: Queries
+    icon: flask
+  - name: Ansible
+    icon: atom
+  - name: AWX
+    icon: magic
+  - name: Demo
+    icon: heart
+  - name: Maintenance
+    icon: cogs
