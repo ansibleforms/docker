@@ -49,7 +49,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          version="$(sed -nE 's/^## ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CHANGELOG.md 2>/dev/null | head -1)"
+          # a line without a changelog yet (release/6.x until its first follow) has no version
+          version=""
+          if [ -f CHANGELOG.md ]; then
+            version="$(sed -nE 's/^## ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CHANGELOG.md | head -1)"
+          fi
           if [ -z "$version" ]; then
             echo "No version in CHANGELOG.md yet: nothing to release."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
