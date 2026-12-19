@@ -15,7 +15,7 @@ Each branch pins one AnsibleForms major, so a setup never jumps on its own; read
 | Branch | Image |
 |---|---|
 | `main` | `ghcr.io/ansibleforms/ansibleforms:7` |
-| [`v6`](https://github.com/ansibleforms/docker/tree/v6) | `ghcr.io/ansibleforms/ansibleforms:6` |
+| [`release/6.x`](https://github.com/ansibleforms/docker/tree/release/6.x) | `ghcr.io/ansibleforms/ansibleforms:6` |
 
 Every AnsibleForms release also tags this repository as `vX.Y.Z`, so the setup of a version can be taken exactly as it was.
 
@@ -65,7 +65,7 @@ docker compose exec mysqldb mysql -uroot -p -e "CREATE USER 'ansibleforms'@'%' I
 
 ### MySQL 9.7 LTS
 
-`main` runs MySQL 9.7, the LTS that follows 8.4; the `v6` branch stays on 8.4. A setup on 8.4 upgrades in place on its
+`main` runs MySQL 9.7, the LTS that follows 8.4; the `release/6.x` branch stays on 8.4. A setup on 8.4 upgrades in place on its
 first start with 9.7, as MySQL supports moving to the next LTS, once these steps are done while it still runs 8.4.
 
 1. Back up the database (`data/mysql/db`), as before any upgrade.

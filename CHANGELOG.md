@@ -1,0 +1,59 @@
+# Changelog
+
+Each release of the docker setup has the version of the AnsibleForms release it follows, and is published with it.
+The changes made to the setup between two releases wait under Unreleased and go out with the next one.
+
+## Unreleased
+
+## 7.12.0
+
+The Docker Compose setup of [AnsibleForms 7.12.0](https://github.com/ansibleforms/ansibleforms/releases/tag/7.12.0).
+
+### Fixed
+
+- **A runner's jobs may write the roles and collections:** the Galaxy install playbook works again
+  ([ansibleforms/ansibleforms#1758](https://github.com/ansibleforms/ansibleforms/issues/1758))
+
+## 7.11.0
+
+The Docker Compose setup of [AnsibleForms 7.11.0](https://github.com/ansibleforms/ansibleforms/releases/tag/7.11.0).
+
+## 7.10.0
+
+The Docker Compose setup of [AnsibleForms 7.10.0](https://github.com/ansibleforms/ansibleforms/releases/tag/7.10.0).
+
+## 7.9.0
+
+The Docker Compose setup of [AnsibleForms 7.9.0](https://github.com/ansibleforms/ansibleforms/releases/tag/7.9.0).
+
+## 7.8.0
+
+The Docker Compose setup of [AnsibleForms 7.8.0](https://github.com/ansibleforms/ansibleforms/releases/tag/7.8.0).
+
+## 7.7.0
+
+The Docker Compose setup of [AnsibleForms 7.7.0](https://github.com/ansibleforms/ansibleforms/releases/tag/7.7.0).
+
+## 7.6.0
+
+The Docker Compose setup of [AnsibleForms 7.6.0](https://github.com/ansibleforms/ansibleforms/releases/tag/7.6.0).
+
+## 7.5.0
+
+The Docker Compose setup of [AnsibleForms 7.5.0](https://github.com/ansibleforms/ansibleforms/releases/tag/7.5.0).
+
+## 7.4.2
+
+The Docker Compose setup of [AnsibleForms 7.4.2](https://github.com/ansibleforms/ansibleforms/releases/tag/7.4.2).
+
+## 7.4.1
+
+The Docker Compose setup of [AnsibleForms 7.4.1](https://github.com/ansibleforms/ansibleforms/releases/tag/7.4.1).
+
+## 7.4.0
+
+The Docker Compose setup of [AnsibleForms 7.4.0](https://github.com/ansibleforms/ansibleforms/releases/tag/7.4.0).
+
+## 7.3.0
+
+The Docker Compose setup of [AnsibleForms 7.3.0](https://github.com/ansibleforms/ansibleforms/releases/tag/7.3.0).

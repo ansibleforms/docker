@@ -11,4 +11,4 @@ squash commit. See CONTRIBUTING.md.
 
 - [ ] Branch is named `<type>/<description>` and the title is a Conventional Commit
 - [ ] Tried with `docker compose up -d` from a clean copy, or the change does not affect the setup
-- [ ] Opened against the right branch: `main` for AnsibleForms 7, `v6` for AnsibleForms 6
+- [ ] Opened against the right branch: `main` for AnsibleForms 7, `release/6.x` for AnsibleForms 6

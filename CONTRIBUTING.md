@@ -36,16 +36,17 @@ Each AnsibleForms major version has its own branch, and the image tag in
 | Branch | AnsibleForms | Image |
 |---|---|---|
 | `main` | 7 | `ghcr.io/ansibleforms/ansibleforms:7` |
-| `v6` | 6 | `ghcr.io/ansibleforms/ansibleforms:6` |
+| `release/6.x` | 6 | `ghcr.io/ansibleforms/ansibleforms:6` |
 
 Open a change against the branch of the version it is for. A fix that applies to both goes
-to each branch in a pull request of its own.
+to each branch in a pull request of its own, and says what changed under `## Unreleased` at the
+top of `CHANGELOG.md`: it is released with the next AnsibleForms version of that line.
 
 ---
 
 ## Pull requests
 
-`main` and `v6` are protected: everything reaches them through a pull request, and pull
+`main` and `release/6.x` are protected: everything reaches them through a pull request, and pull
 requests are **squash-merged**.
 
 1. Branch from the target branch, named `<type>/<short-description>`, for example

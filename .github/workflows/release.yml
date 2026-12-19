@@ -1,0 +1,85 @@
+name: Release
+
+# Releases the docker setup at the version its changelog's latest entry names, which follows
+# AnsibleForms' (Follow app release writes it). Once CI is green on a push to main or to a
+# release/<major>.x line, and when that version has no tag yet, it tags the commit CI tested as
+# v<version> and creates the release v<version> with the changelog's entry. The AnsibleForms
+# installer fetches the compose file and the data of that tag. A version released already
+# releases nothing: a change merged between two app releases goes out with the next one, listed
+# under Unreleased in CHANGELOG.md.
+#
+# Only the highest version is GitHub's "Latest": a 6.x setup released after 7.0.0 must not take
+# that from the 7 line.
+#
+# The release is created with a token of the ansibleforms-release GitHub App, so it is
+# ansibleforms[bot]'s, as the app's: it needs the variable RELEASE_APP_CLIENT_ID and the secret
+# RELEASE_APP_PRIVATE_KEY in this repository.
+
+on:
+  # workflow_run always runs this file from main, whichever branch CI ran on, so a release/<major>.x
+  # line is released by this same copy
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main, 'release/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))) ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Read the version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(sed -nE 's/^## ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CHANGELOG.md 2>/dev/null | head -1)"
+          if [ -z "$version" ]; then
+            echo "No version in CHANGELOG.md yet: nothing to release."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/v${version}" >/dev/null 2>&1; then
+            echo "v$version is released already."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/create-github-app-token@v3
+        id: app
+        if: steps.v.outputs.skip != 'true'
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - name: Create the release
+        if: steps.v.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          # the changelog's entry of this version, else a line naming the app release it follows
+          awk -v v="## $VERSION" '$0==v{on=1;next} /^## /{if(on)exit} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "The Docker Compose setup of AnsibleForms $VERSION." > notes.md
+          highest="$( { gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v" --jq '.[].ref' \
+            | sed 's#refs/tags/v##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true; echo "$VERSION"; } | sort -V | tail -1)"
+          latest=false
+          [ "$highest" = "$VERSION" ] && latest=true
+          echo "Releasing v$VERSION (highest: $highest, latest: $latest)"
+          gh release create "v$VERSION" -R "$GITHUB_REPOSITORY" --target "$SHA" --title "v$VERSION" \
+            --notes-file notes.md --latest="$latest"
