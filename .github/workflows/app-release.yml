@@ -2,7 +2,9 @@ name: Tag app release
 
 # Tags this repository with every AnsibleForms release, so a setup can be taken exactly as it
 # was for a version: the AnsibleForms installer fetches the compose file and the data of
-# v<version>, and falls back to the branch of its major when there is no such tag.
+# v<version>, and falls back to the branch of its major when there is no such tag. Each tag also
+# gets a GitHub release of the same name, pointing to the app's release notes, so the repository
+# lists its setups as releases, as the app's other repositories do.
 #
 # When the app releases, its release workflow sends an app-release repository_dispatch here
 # with the tag (7.3.0). This workflow tags the head of the branch of that major (main for 7,
@@ -10,7 +12,12 @@ name: Tag app release
 # not move. Run it by hand ("Run workflow") with a version to catch up on a release.
 #
 # GITHUB_TOKEN creates the tag: it is this repository's own. The dispatch comes from the
-# ansibleforms-release GitHub App of the app's repository.
+# ansibleforms-release GitHub App of the app's repository. The release is created with a token
+# of that App, so it is ansibleforms[bot]'s as the app's, the installer's and the Helm chart's
+# are: it needs the variable RELEASE_APP_CLIENT_ID and the secret RELEASE_APP_PRIVATE_KEY in
+# this repository. Without them GITHUB_TOKEN creates it, as github-actions[bot]'s, and says so.
+# A release that exists already is left as it is ; "Run workflow" with a version of a tag made
+# before releases were, makes its release.
 
 on:
   repository_dispatch:
@@ -35,6 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Tag the branch of the release's major
+        id: tag
         env:
           GH_TOKEN: ${{ github.token }}
           RAW: ${{ github.event.client_payload.tag || inputs.version }}
@@ -47,6 +55,8 @@ jobs:
           fi
           tag="v$version"
           major="${version%%.*}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           # the branch of each major: main for the current one, v<major> for an older line
           branch=main
           if gh api "repos/${GITHUB_REPOSITORY}/branches/v${major}" >/dev/null 2>&1; then
@@ -59,3 +69,40 @@ jobs:
           sha="$(gh api "repos/${GITHUB_REPOSITORY}/branches/${branch}" --jq .commit.sha)"
           gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${tag}" -f sha="$sha" >/dev/null
           echo "Tagged $tag on $branch ($sha)"
+
+      # the release's token : the ansibleforms-release App's when this repository holds its
+      # credentials, so the release is ansibleforms[bot]'s ; GITHUB_TOKEN otherwise
+      - name: Release App token
+        id: release_app
+        if: ${{ vars.RELEASE_APP_CLIENT_ID != '' }}
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      # a release named as its tag, pointing to the app's release notes ; "Latest" only for the
+      # highest version tagged, so a catch-up of an older one never takes the badge
+      - name: Release the tag
+        env:
+          GH_TOKEN: ${{ steps.release_app.outputs.token || github.token }}
+          VERSION: ${{ steps.tag.outputs.version }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "${{ steps.release_app.outputs.token }}" ]; then
+            echo "::warning::No RELEASE_APP_CLIENT_ID here: the release is github-actions[bot]'s."
+          fi
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "The release $TAG exists already: left as it is"
+            exit 0
+          fi
+          highest="$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v" --jq '.[].ref' \
+            | sed 's#refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
+          latest=false
+          [ "$TAG" = "$highest" ] && latest=true
+          notes="The Docker Compose setup for AnsibleForms ${VERSION}: the compose file and the data the installer takes for it.
+
+          See the [AnsibleForms ${VERSION} release notes](https://github.com/ansibleforms/ansibleforms/releases/tag/${VERSION})."
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" \
+            --notes "$(printf '%s' "$notes" | sed 's/^          //')" --latest="$latest"
+          echo "Released $TAG (latest: $latest)"
