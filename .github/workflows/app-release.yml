@@ -1,23 +1,22 @@
 name: Follow app release
 
-# Tags this repository with every AnsibleForms release, so a setup can be taken exactly as it
-# was for a version: the AnsibleForms installer fetches the compose file and the data of
-# v<version>, and falls back to the branch of its major when there is no such tag. Each tag also
-# gets a GitHub release of the same name, pointing to the app's release notes, so the repository
-# lists its setups as releases, as the app's other repositories do.
+# Keeps the docker setup on par with AnsibleForms. When the app releases, its release workflow
+# sends an app-release repository_dispatch here with the tag (7.3.0). This workflow finds the
+# setup line of that major version (main for the major docker-compose.yml runs, release/<major>.x
+# for an older one), turns the changelog's Unreleased section into the release's entry and opens
+# a pull request "chore: release <version>" on that line with auto-merge on. Merged once CI is
+# green, the Release workflow tags the line's head as v<version> and releases it: the
+# AnsibleForms installer fetches the compose file and the data of that tag.
 #
-# When the app releases, its release workflow sends an app-release repository_dispatch here
-# with the tag (7.3.0). This workflow tags the head of the branch of that major (main for 7,
-# v6 for 6) as v7.3.0. A tag that exists already is left as it is: a setup once released does
-# not move. Run it by hand ("Run workflow") with a version to catch up on a release.
+# A new major version is not followed: the compose file pins the image's major, so it needs real
+# work by hand, and an issue says so instead. A version released already is left as it is: a
+# setup once released does not move. Run it by hand ("Run workflow") with a version to catch up
+# on a release.
 #
-# GITHUB_TOKEN creates the tag: it is this repository's own. The dispatch comes from the
-# ansibleforms-release GitHub App of the app's repository. The release is created with a token
-# of that App, so it is ansibleforms[bot]'s as the app's, the installer's and the Helm chart's
-# are: it needs the variable RELEASE_APP_CLIENT_ID and the secret RELEASE_APP_PRIVATE_KEY in
-# this repository. Without them GITHUB_TOKEN creates it, as github-actions[bot]'s, and says so.
-# A release that exists already is left as it is ; "Run workflow" with a version of a tag made
-# before releases were, makes its release.
+# The pull request is opened with a token of the ansibleforms-release GitHub App rather than
+# GITHUB_TOKEN, because a pull request opened with GITHUB_TOKEN starts no workflows and would
+# never get its checks. It needs the variable RELEASE_APP_CLIENT_ID and the secret
+# RELEASE_APP_PRIVATE_KEY in this repository.
 
 on:
   repository_dispatch:
@@ -25,84 +24,133 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'AnsibleForms version to tag this repository for, e.g. 7.3.0'
+        description: 'AnsibleForms version to follow, e.g. 7.3.0'
         type: string
         required: true
 
 permissions:
-  contents: write
+  contents: read
+  issues: write
 
 concurrency:
-  group: tag-app-release
+  group: follow-app-release
   cancel-in-progress: false
 
 jobs:
-  tag:
-    name: Tag
+  follow:
+    name: Open the version bump
     runs-on: ubuntu-latest
     steps:
-      - name: Tag the branch of the release's major
-        id: tag
+      # The version, and the line that follows its major: main when docker-compose.yml on main
+      # runs that major, else release/<major>.x when it exists. The major of main is read from
+      # the image the compose file pins (ghcr.io/ansibleforms/ansibleforms:7).
+      - name: Work out the version and the setup line
+        id: target
         env:
           GH_TOKEN: ${{ github.token }}
           RAW: ${{ github.event.client_payload.tag || inputs.version }}
         run: |
           set -euo pipefail
           version="${RAW#v}"
-          # final releases only: a release candidate gets no tag
+          # final releases only: a release candidate gets no setup
           if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::'$RAW' is not a release version (x.y.z)."; exit 1
           fi
-          tag="v$version"
           major="${version%%.*}"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          # the branch of each major: main for the current one, v<major> for an older line
-          branch=main
-          if gh api "repos/${GITHUB_REPOSITORY}/branches/v${major}" >/dev/null 2>&1; then
-            branch="v${major}"
+          current="$(gh api "repos/${GITHUB_REPOSITORY}/contents/docker-compose.yml" \
+            -H 'Accept: application/vnd.github.raw' \
+            | sed -nE 's#^ *image: ghcr\.io/ansibleforms/ansibleforms:([0-9]+)$#\1#p' | head -1)"
+          if ! [[ "$current" =~ ^[0-9]+$ ]]; then
+            echo "::error::docker-compose.yml on main needs the image ghcr.io/ansibleforms/ansibleforms:<major>."; exit 1
           fi
-          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" >/dev/null 2>&1; then
-            echo "$tag exists already: left as it is"
-            exit 0
+          base=""
+          if [ "$major" = "$current" ]; then
+            base=main
+          elif gh api "repos/${GITHUB_REPOSITORY}/branches/release/${major}.x" >/dev/null 2>&1; then
+            base="release/${major}.x"
           fi
-          sha="$(gh api "repos/${GITHUB_REPOSITORY}/branches/${branch}" --jq .commit.sha)"
-          gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${tag}" -f sha="$sha" >/dev/null
-          echo "Tagged $tag on $branch ($sha)"
+          echo "AnsibleForms $version, setup major on main is $current, line: ${base:-none}"
+          {
+            echo "version=$version"
+            echo "major=$major"
+            echo "current=$current"
+            echo "base=$base"
+          } >> "$GITHUB_OUTPUT"
 
-      # the release's token : the ansibleforms-release App's when this repository holds its
-      # credentials, so the release is ansibleforms[bot]'s ; GITHUB_TOKEN otherwise
-      - name: Release App token
-        id: release_app
-        if: ${{ vars.RELEASE_APP_CLIENT_ID != '' }}
-        uses: actions/create-github-app-token@v3
+      # A new major version needs the setup moved by hand (the image's major, new settings).
+      # Say so once, as an issue, instead of releasing a setup that runs the old major.
+      - name: A new major version needs the setup moved by hand
+        if: steps.target.outputs.base == '' && fromJSON(steps.target.outputs.major) > fromJSON(steps.target.outputs.current)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.target.outputs.version }}
+          MAJOR: ${{ steps.target.outputs.major }}
+          CURRENT: ${{ steps.target.outputs.current }}
+        run: |
+          set -euo pipefail
+          title="Move the docker setup to AnsibleForms ${MAJOR}"
+          if [ -n "$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[].number')" ]; then
+            echo "The issue for AnsibleForms ${MAJOR} is already open."; exit 0
+          fi
+          gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "AnsibleForms ${VERSION} was released, a new major version. The docker setup is not followed automatically across a major: read the app's upgrade notes, move docker-compose.yml and the data to it, start a release/${CURRENT}.x line from main first if ${CURRENT}.x keeps getting fixes, then run Follow app release by hand with ${VERSION}."
+
+      - name: Nothing to follow
+        if: steps.target.outputs.base == '' && fromJSON(steps.target.outputs.major) <= fromJSON(steps.target.outputs.current)
+        run: echo "::notice::No setup line follows AnsibleForms ${{ steps.target.outputs.major }} any more, nothing to release."
+
+      # the workflow's own token is not kept in git's config: the push below signs in with the
+      # App's token, which git would otherwise never send (a 403)
+      - uses: actions/checkout@v7
+        if: steps.target.outputs.base != ''
+        with:
+          ref: ${{ steps.target.outputs.base }}
+          persist-credentials: false
+
+      - uses: actions/create-github-app-token@v3
+        id: app
+        if: steps.target.outputs.base != ''
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
-      # a release named as its tag, pointing to the app's release notes ; "Latest" only for the
-      # highest version tagged, so a catch-up of an older one never takes the badge
-      - name: Release the tag
+      # The changes made since the last release wait under "## Unreleased": they become this
+      # release's entry, under a line naming the app release it follows. A line without a
+      # changelog yet gets one.
+      - name: Write the release's entry and open the pull request
+        if: steps.target.outputs.base != ''
         env:
-          GH_TOKEN: ${{ steps.release_app.outputs.token || github.token }}
-          VERSION: ${{ steps.tag.outputs.version }}
-          TAG: ${{ steps.tag.outputs.tag }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          VERSION: ${{ steps.target.outputs.version }}
+          BASE: ${{ steps.target.outputs.base }}
         run: |
           set -euo pipefail
-          if [ -z "${{ steps.release_app.outputs.token }}" ]; then
-            echo "::warning::No RELEASE_APP_CLIENT_ID here: the release is github-actions[bot]'s."
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/v${VERSION}" >/dev/null 2>&1; then
+            echo "v${VERSION} is released already, nothing to do."; exit 0
           fi
-          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "The release $TAG exists already: left as it is"
-            exit 0
+          if [ -f CHANGELOG.md ] && grep -qx "## ${VERSION}" CHANGELOG.md; then
+            echo "The changelog has ${VERSION} already: the Release workflow releases it once CI is green."; exit 0
           fi
-          highest="$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v" --jq '.[].ref' \
-            | sed 's#refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
-          latest=false
-          [ "$TAG" = "$highest" ] && latest=true
-          notes="The Docker Compose setup for AnsibleForms ${VERSION}: the compose file and the data the installer takes for it.
-
-          See the [AnsibleForms ${VERSION} release notes](https://github.com/ansibleforms/ansibleforms/releases/tag/${VERSION})."
-          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" \
-            --notes "$(printf '%s' "$notes" | sed 's/^          //')" --latest="$latest"
-          echo "Released $TAG (latest: $latest)"
+          python3 - <<'PY'
+          import os, re
+          v = os.environ["VERSION"]
+          head = ("# Changelog\n\n"
+                  "Each release of the docker setup has the version of the AnsibleForms release it follows, and is published with it.\n"
+                  "The changes made to the setup between two releases wait under Unreleased and go out with the next one.\n\n")
+          log = open("CHANGELOG.md").read() if os.path.exists("CHANGELOG.md") else head
+          m = re.search(r"(?s)^## Unreleased\n(.*?)(?=^## |\Z)", log, re.M)
+          body = m.group(1).strip("\n") if m else ""
+          entry = (f"## Unreleased\n\n## {v}\n\nThe Docker Compose setup of "
+                   f"[AnsibleForms {v}](https://github.com/ansibleforms/ansibleforms/releases/tag/{v}).\n"
+                   + (f"\n{body}\n" if body else "") + "\n")
+          log = log[:m.start()] + entry + log[m.end():] if m else log.rstrip("\n") + "\n\n" + entry
+          open("CHANGELOG.md", "w").write(log.rstrip("\n") + "\n")
+          PY
+          branch="chore/follow-${VERSION}"
+          git config user.name "ansibleforms[bot]"
+          git config user.email "ansibleforms[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add CHANGELOG.md
+          git commit -m "chore: release ${VERSION}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$branch"
+          url="$(gh pr create -R "$GITHUB_REPOSITORY" --base "$BASE" --head "$branch" --title "chore: release ${VERSION}" --body "Follows [AnsibleForms ${VERSION}](https://github.com/ansibleforms/ansibleforms/releases/tag/${VERSION}): the setup is tagged and released as v${VERSION} once this is merged and CI is green.")"
+          gh pr merge "$url" --squash --auto

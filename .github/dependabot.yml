@@ -4,11 +4,11 @@ version: 2
 # entry, as Dependabot has no unlimited value), instead of five at a time per entry.
 
 # Keeps the images in docker-compose.yml and the workflow actions up to date, on main
-# (AnsibleForms 7) and on the v6 branch (AnsibleForms 6). Updates are never grouped : every image gets its own pull
+# (AnsibleForms 7) and on the release/6.x branch (AnsibleForms 6). Updates are never grouped : every image gets its own pull
 # request, so each one can be reviewed and reverted on its own.
 #
 # Image major versions are proposed too, each read before merging, but for two : MySQL stays
-# on its LTS line (patches only, the next LTS taken by hand) and the v6 branch keeps
+# on its LTS line (patches only, the next LTS taken by hand) and the release/6.x branch keeps
 # AnsibleForms 6.
 
 updates:
@@ -30,17 +30,17 @@ updates:
 
     open-pull-requests-limit: 100
     directory: /
-    target-branch: v6
+    target-branch: release/6.x
     schedule:
       interval: weekly
     commit-message:
       prefix: build
       include: scope
-    # the v6 branch runs AnsibleForms 6 : never its next major
+    # the release/6.x branch runs AnsibleForms 6 : never its next major
     ignore:
       - dependency-name: 'ansibleforms/ansibleforms'
         update-types: ['version-update:semver-major']
-      # MySQL stays on its LTS line (8.4 on v6) : its patches only. Dependabot cannot tell an
+      # MySQL stays on its LTS line (8.4 on release/6.x) : its patches only. Dependabot cannot tell an
       # LTS release from an innovation one, so moving to the next LTS is done by hand
       - dependency-name: 'mysql'
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
@@ -59,7 +59,7 @@ updates:
 
     open-pull-requests-limit: 100
     directory: /
-    target-branch: v6
+    target-branch: release/6.x
     schedule:
       interval: weekly
     commit-message:
