@@ -1,4 +1,4 @@
-name: Tag app release
+name: Follow app release
 
 # Tags this repository with every AnsibleForms release, so a setup can be taken exactly as it
 # was for a version: the AnsibleForms installer fetches the compose file and the data of
