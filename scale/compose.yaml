@@ -68,7 +68,7 @@ services:
       - ssh:/home/node/.ssh
 
   lb:
-    image: nginx:1.30.9
+    image: nginx:1.31.0
     restart: unless-stopped
     depends_on: [controller1, controller2]
     ports: ["8443:443"]
