@@ -5,6 +5,11 @@ The changes made to the setup between two releases wait under Unreleased and go 
 
 ## Unreleased
 
+### Changed
+
+- **The several-nodes example runs MariaDB 12.3 LTS:** an existing 11.8 database is upgraded when it starts.
+  Back it up first, as 11.8 cannot start on it afterwards
+
 ## 7.12.0
 
 The Docker Compose setup of [AnsibleForms 7.12.0](https://github.com/ansibleforms/ansibleforms/releases/tag/7.12.0).

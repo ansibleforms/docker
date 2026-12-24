@@ -19,7 +19,7 @@ x-ansibleforms: &ansibleforms
 
 services:
   db:
-    image: mariadb:11.8.10
+    image: mariadb:12.3.4
     restart: unless-stopped
     environment:
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
@@ -27,6 +27,8 @@ services:
       MARIADB_DATABASE: AnsibleForms
       MARIADB_USER: ${DB_USER}
       MARIADB_PASSWORD: ${DB_PASSWORD}
+      # a new MariaDB release upgrades its own system tables when it starts on existing data
+      MARIADB_AUTO_UPGRADE: "1"
     volumes:
       - mysql:/var/lib/mysql
 
