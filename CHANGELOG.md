@@ -5,6 +5,10 @@ The changes made to the setup between two releases wait under Unreleased and go 
 
 ## Unreleased
 
+## 7.13.0
+
+The Docker Compose setup of [AnsibleForms 7.13.0](https://github.com/ansibleforms/ansibleforms/releases/tag/7.13.0).
+
 ### Changed
 
 - **The several-nodes example runs MariaDB 12.3 LTS:** an existing 11.8 database is upgraded when it starts.
