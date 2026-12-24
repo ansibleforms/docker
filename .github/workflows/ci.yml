@@ -43,8 +43,11 @@ jobs:
       - name: Pull the jobs' image
         run: docker pull ghcr.io/ansibleforms/ansibleforms-rte-full:7
 
+      - name: Who has 443
+        run: sudo ss -ltnp | cat; docker ps -a
+
       - name: Start the stack
-        run: docker compose up -d
+        run: docker compose up -d || { sudo ss -tanp | grep ':443' ; docker ps -a; exit 1; }
 
       - name: The app answers and the admin can log in
         run: |
