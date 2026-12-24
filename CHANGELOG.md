@@ -5,6 +5,12 @@ The changes made to the setup between two releases wait under Unreleased and go 
 
 ## Unreleased
 
+### Fixed
+
+- **The comments in `.env` give the app's defaults since 7.6.0:** finished jobs are kept for 90 days
+  (`JOB_RETENTION_DAYS`) and 30 nightly backups are kept (`NIGHTLY_BACKUP_RETENTION`).
+  To keep every job, set `JOB_RETENTION_DAYS=0`
+
 ## 7.13.0
 
 The Docker Compose setup of [AnsibleForms 7.13.0](https://github.com/ansibleforms/ansibleforms/releases/tag/7.13.0).
