@@ -19,7 +19,7 @@ x-ansibleforms: &ansibleforms
 
 services:
   db:
-    image: mariadb:11
+    image: mariadb:11.8.10
     restart: unless-stopped
     environment:
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
@@ -68,7 +68,7 @@ services:
       - ssh:/home/node/.ssh
 
   lb:
-    image: nginx:stable
+    image: nginx:1.30.9
     restart: unless-stopped
     depends_on: [controller1, controller2]
     ports: ["8443:443"]
