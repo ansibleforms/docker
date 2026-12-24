@@ -3,7 +3,7 @@ version: 2
 # Every pending update gets its pull request at once (open-pull-requests-limit: 100 on each
 # entry, as Dependabot has no unlimited value), instead of five at a time per entry.
 
-# Keeps the images in docker-compose.yml and the workflow actions up to date, on main
+# Keeps the images in docker-compose.yml and scale/compose.yaml and the workflow actions up to date, on main
 # (AnsibleForms 7) and on the release/6.x branch (AnsibleForms 6). Updates are never grouped : every image gets its own pull
 # request, so each one can be reviewed and reverted on its own.
 #
@@ -24,6 +24,19 @@ updates:
       # MySQL stays on its LTS line (9.7) : its patches only. Dependabot cannot tell an LTS
       # release from an innovation one, so moving to the next LTS is done by hand
       - dependency-name: 'mysql'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+
+  # The several-nodes example. MariaDB stays on its LTS line (11.8), as MySQL above
+  - package-ecosystem: docker-compose
+    open-pull-requests-limit: 100
+    directory: /scale
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    ignore:
+      - dependency-name: 'mariadb'
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
 
   - package-ecosystem: docker-compose
