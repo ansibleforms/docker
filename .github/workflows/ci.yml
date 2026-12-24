@@ -43,24 +43,19 @@ jobs:
       - name: Pull the jobs' image
         run: docker pull ghcr.io/ansibleforms/ansibleforms-rte-full:7
 
-      # GitHub's machine sometimes has port 443 taken for a moment ("address already in use") : tried
-      # again, saying who has it. A stack that cannot start still fails
+      # some of GitHub's machines have a proxy of their own on 443, which the app then cannot take
+      - name: Give the app a free port
+        run: sed -i "s/^WEBAPP_LOCAL_PORT=.*/WEBAPP_LOCAL_PORT=8443/" .env
+
       - name: Start the stack
-        run: |
-          for try in 1 2 3; do
-            docker compose up -d && exit 0
-            echo "::warning::The stack did not start (try $try)."
-            sudo ss -tanp | grep ':443' || echo "Nothing is on port 443 now."
-            sleep 10
-          done
-          exit 1
+        run: docker compose up -d
 
       - name: The app answers and the admin can log in
         run: |
           set -euo pipefail
           # first start creates the schema, so give it a few minutes
           for i in $(seq 1 60); do
-            if curl -fsSk -X POST -u 'admin:AnsibleForms!123' https://localhost/api/v2/auth/login -o login.json; then
+            if curl -fsSk -X POST -u 'admin:AnsibleForms!123' https://localhost:8443/api/v2/auth/login -o login.json; then
               grep -q '"token"' login.json && { echo "Logged in after $((i * 5)) seconds."; exit 0; }
             fi
             sleep 5
@@ -73,7 +68,7 @@ jobs:
       - name: The admin replaces the default password
         run: |
           set -euo pipefail
-          URL=https://localhost
+          URL=https://localhost:8443
           token="$(curl -fsSk -X POST -u 'admin:AnsibleForms!123' "$URL/api/v2/auth/login" | jq -r .token)"
           auth=(-H "Authorization: Bearer $token" -H "Content-Type: application/json")
           if curl -sSk "${auth[@]}" "$URL/api/v2/runner" | grep -q '"password_change_required"'; then
@@ -93,7 +88,7 @@ jobs:
       - name: A playbook runs on the RTE
         run: |
           set -euo pipefail
-          URL=https://localhost
+          URL=https://localhost:8443
           token="$(curl -fsSk -X POST -u "admin:$ADMIN_PASSWORD" "$URL/api/v2/auth/login" | jq -r .token)"
           auth=(-H "Authorization: Bearer $token" -H "Content-Type: application/json")
           runner="$(curl -fsSk "${auth[@]}" "$URL/api/v2/runner" | jq -c '.records[] | select(.type == "rte" and .is_default == 1)')"
