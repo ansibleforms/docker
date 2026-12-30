@@ -5,6 +5,10 @@ The changes made to the setup between two releases wait under Unreleased and go 
 
 ## Unreleased
 
+## 7.14.0
+
+The Docker Compose setup of [AnsibleForms 7.14.0](https://github.com/ansibleforms/ansibleforms/releases/tag/7.14.0).
+
 ### Fixed
 
 - **The comments in `.env` give the app's defaults since 7.6.0:** finished jobs are kept for 90 days
